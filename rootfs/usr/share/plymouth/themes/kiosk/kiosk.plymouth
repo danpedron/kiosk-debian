@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=kiosk-debian
+Description=Splash de boot do kiosk-debian (por @danpedron)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/kiosk
+ScriptFile=/usr/share/plymouth/themes/kiosk/kiosk.script

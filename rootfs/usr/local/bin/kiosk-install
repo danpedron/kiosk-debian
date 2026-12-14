@@ -104,11 +104,11 @@ insmod ext2
 search --label KIOSK-DATA --set=dados
 
 menuentry "kiosk-debian (slot A)" {
-    linux ($dados)/../slots/a/vmlinuz boot=live live-media-path=/slots/a/live consoleblank=0 quiet
+    linux ($dados)/../slots/a/vmlinuz boot=live live-media-path=/slots/a/live consoleblank=0 quiet splash
     initrd ($dados)/../slots/a/initrd.img
 }
 menuentry "kiosk-debian (slot B)" {
-    linux ($dados)/../slots/b/vmlinuz boot=live live-media-path=/slots/b/live consoleblank=0 quiet
+    linux ($dados)/../slots/b/vmlinuz boot=live live-media-path=/slots/b/live consoleblank=0 quiet splash
     initrd ($dados)/../slots/b/initrd.img
 }
 GRUB

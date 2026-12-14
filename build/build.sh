@@ -18,7 +18,7 @@ lb config \
     --distribution trixie --archive-areas "main contrib non-free-firmware" \
     --architectures amd64 \
     --binary-images iso-hybrid \
-    --bootappend-live "boot=live components consoleblank=0 quiet" \
+    --bootappend-live "boot=live components consoleblank=0 quiet splash" \
     --debian-installer none \
     --memtest none
 
@@ -42,6 +42,8 @@ systemctl enable kiosk-browser.service kiosk-menu.service kiosk-data.service
 systemctl enable kiosk-update.timer kiosk-remote-save.timer
 systemctl enable NetworkManager.service ssh.service systemd-timesyncd.service
 systemctl mask getty@tty1.service getty@tty2.service || true
+# Splash de boot com a identidade do projeto
+plymouth-set-default-theme kiosk || true
 # journald com teto (painel 24/7 não enche o disco)
 mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=100M\n' > /etc/systemd/journald.conf.d/kiosk.conf

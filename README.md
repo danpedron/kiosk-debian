@@ -158,6 +158,14 @@ O `id` é gerado na instalação/primeiro boot, fica em `/data/kiosk/id`
 e é estável entre atualizações A/B — é ele que identifica cada painel
 no servidor. Falha de rede ou do servidor não afeta o painel.
 
+## Splash de boot
+
+O boot mostra uma tela do Plymouth com a identidade do projeto
+(logo + "kiosk-debian" + **por @danpedron**) e barra de progresso,
+em vez das mensagens do kernel. Tema em
+`rootfs/usr/share/plymouth/themes/kiosk/` (`logo.png`, `kiosk.script`);
+para trocar a imagem, basta substituir o `logo.png` e gerar uma ISO nova.
+
 ## Hora certa (NTP)
 
 O relógio sincroniza com os servidores do NTP.br via

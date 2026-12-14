@@ -35,3 +35,6 @@ grub-efi-amd64-bin
 gdisk
 dosfstools
 curl
+
+# Splash de boot
+plymouth
