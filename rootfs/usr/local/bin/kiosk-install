@@ -1,0 +1,123 @@
+#!/bin/sh
+# kiosk-install — instala o kiosk-debian no disco local.
+#
+# Layout do disco (GPT):
+#   p1  bios_grub 1 MiB        (boot BIOS, netbooks antigos)
+#   p2  ESP FAT32 512 MiB      (GRUB + kernel/initrd dos slots A e B)
+#   p3  ext4 KIOSK-DATA        (squashfs dos slots, configurações, rede)
+#
+# O sistema instalado roda do squashfs SOMENTE-LEITURA com overlay em
+# RAM (live-boot). Nada do sistema é gravado no disco: queda de energia
+# não corrompe nada. Só a partição de dados é gravável.
+set -eu
+
+TITULO="kiosk-debian — instalar no disco"
+
+# Onde está a mídia live (pendrive) de onde copiar o sistema
+MEDIO=""
+for d in /run/live/medium /lib/live/mount/medium /run/live/mount; do
+    [ -f "$d/live/filesystem.squashfs" ] && MEDIO="$d" && break
+done
+if [ -z "$MEDIO" ]; then
+    whiptail --title "$TITULO" --msgbox \
+        "Mídia de instalação não encontrada.\nInicie pelo pendrive/ISO para instalar." 10 70
+    exit 1
+fi
+
+# Lista discos candidatos (sem o pendrive da mídia live)
+DISCOS=$(lsblk -dno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk"')
+OPCOES=""
+for nome in $(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}'); do
+    # pula o disco que contém a mídia live
+    fonte=$(findmnt -no SOURCE "$MEDIO" 2>/dev/null || true)
+    case "$fonte" in /dev/"$nome"*) continue ;; esac
+    tam=$(lsblk -dno SIZE "/dev/$nome")
+    modelo=$(lsblk -dno MODEL "/dev/$nome" | sed 's/ *$//')
+    OPCOES="$OPCOES $nome \"$tam $modelo\""
+done
+
+if [ -z "$OPCOES" ]; then
+    whiptail --title "$TITULO" --msgbox "Nenhum disco de destino encontrado." 10 70
+    exit 1
+fi
+
+# shellcheck disable=SC2086
+ALVO=$(eval whiptail --title \"\$TITULO\" --menu \
+    \"Escolha o disco de destino \(SERÁ APAGADO\):\" 15 70 5 $OPCOES \
+    3>&1 1>&2 2>&3) || exit 0
+
+whiptail --title "$TITULO" --yesno \
+    "APAGAR TODO o disco /dev/$ALVO e instalar o kiosk-debian?\n\nTodos os dados dele serão perdidos." \
+    12 70 || exit 0
+
+clear
+echo "Instalando em /dev/$ALVO ..."
+DISCO="/dev/$ALVO"
+case "$ALVO" in
+    nvme*|mmcblk*) P="${DISCO}p" ;;
+    *)             P="$DISCO" ;;
+esac
+
+# Particiona
+sgdisk --zap-all "$DISCO"
+sgdisk -n 1:0:+1M   -t 1:ef02 -c 1:"bios_grub" "$DISCO"
+sgdisk -n 2:0:+512M -t 2:ef00 -c 2:"KIOSK-BOOT" "$DISCO"
+sgdisk -n 3:0:0     -t 3:8300 -c 3:"KIOSK-DATA" "$DISCO"
+partprobe "$DISCO" || true
+sleep 2
+
+mkfs.vfat -F 32 -n KIOSK-BOOT "${P}2"
+mkfs.ext4 -q -L KIOSK-DATA "${P}3"
+
+mkdir -p /mnt/kiosk-boot /mnt/kiosk-data
+mount "${P}2" /mnt/kiosk-boot
+mount "${P}3" /mnt/kiosk-data
+
+# Slot A: sistema atual (squashfs + kernel/initrd)
+mkdir -p /mnt/kiosk-data/slots/a/live /mnt/kiosk-data/slots/b/live
+mkdir -p /mnt/kiosk-boot/slots/a /mnt/kiosk-boot/slots/b
+echo "Copiando o sistema (squashfs)..."
+cp "$MEDIO/live/filesystem.squashfs" /mnt/kiosk-data/slots/a/live/
+cp "$MEDIO/live/vmlinuz"  /mnt/kiosk-boot/slots/a/vmlinuz
+cp "$MEDIO/live/initrd.img" /mnt/kiosk-boot/slots/a/initrd.img
+cp /etc/kiosk/versao /mnt/kiosk-data/versao 2>/dev/null || echo v0.0.0 > /mnt/kiosk-data/versao
+echo "a" > /mnt/kiosk-data/slot-atual
+
+# Configuração inicial na partição de dados
+mkdir -p /mnt/kiosk-data/kiosk /mnt/kiosk-data/nm-connections /mnt/kiosk-data/ssh
+cp /etc/kiosk/kiosk.conf /mnt/kiosk-data/kiosk/kiosk.conf
+# Aproveita o Wi-Fi já configurado nesta sessão live
+cp -a /etc/NetworkManager/system-connections/. \
+      /mnt/kiosk-data/nm-connections/ 2>/dev/null || true
+
+# GRUB (BIOS + UEFI) com entradas para os slots A e B
+grub-install --target=i386-pc --boot-directory=/mnt/kiosk-boot/boot "$DISCO"
+grub-install --target=x86_64-efi --efi-directory=/mnt/kiosk-boot \
+    --boot-directory=/mnt/kiosk-boot/boot --removable --no-nvram
+
+cat > /mnt/kiosk-boot/boot/grub/grub.cfg <<'GRUB'
+set timeout=3
+set default=0
+insmod part_gpt
+insmod fat
+insmod ext2
+search --label KIOSK-DATA --set=dados
+
+menuentry "kiosk-debian (slot A)" {
+    linux ($dados)/../slots/a/vmlinuz boot=live live-media-path=/slots/a/live consoleblank=0 quiet
+    initrd ($dados)/../slots/a/initrd.img
+}
+menuentry "kiosk-debian (slot B)" {
+    linux ($dados)/../slots/b/vmlinuz boot=live live-media-path=/slots/b/live consoleblank=0 quiet
+    initrd ($dados)/../slots/b/initrd.img
+}
+GRUB
+# Kernel/initrd ficam na ESP; o search acima acha a partição de dados
+# para o squashfs. Ajusta os caminhos do kernel para a ESP:
+sed -i 's|($dados)/../slots|/slots|g' /mnt/kiosk-boot/boot/grub/grub.cfg
+
+sync
+umount /mnt/kiosk-boot /mnt/kiosk-data
+
+whiptail --title "$TITULO" --msgbox \
+    "Instalação concluída em /dev/$ALVO.\n\nRemova o pendrive e reinicie: o painel sobe do disco, do squashfs somente-leitura. Configurações ficam na partição KIOSK-DATA." 12 70

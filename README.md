@@ -42,8 +42,28 @@ sudo ./build.sh
 ```
 
 Grave a ISO num pendrive (`dd` ou Ventoy), inicie o netbook por ele e,
-no menu do tty1, escolha **Instalar no disco** — ou use direto do pendrive
-com persistência.
+no menu do tty1, escolha **Instalar no disco local**.
+
+## Sistema instalado: squashfs somente-leitura + dados
+
+O instalador particiona o disco (GPT) em:
+
+- **ESP (512 MiB)** — GRUB (BIOS e UEFI) + kernel/initrd dos slots A e B
+- **KIOSK-DATA (restante)** — squashfs dos slots A/B, configurações
+  (`kiosk.conf`), conexões Wi-Fi e chaves SSH
+
+O sistema roda do **squashfs somente-leitura** com overlay em RAM:
+queda de energia não corrompe nada e o painel sempre volta igual.
+Só a partição de dados é gravável.
+
+## Atualização automática (slots A/B)
+
+Todo dia às 04:00 (timer systemd, desligável com `ATUALIZAR_AUTO="nao"`
+no `kiosk.conf`), o painel consulta a última release deste repositório.
+Havendo versão nova, baixa o squashfs para o slot inativo, confere o
+sha256, troca o padrão do GRUB e reinicia. O slot anterior fica intacto
+como reserva — se o novo não subir, basta escolher a outra entrada no
+menu do GRUB. Configurações e rede não são tocadas.
 
 ## Configuração
 
@@ -76,8 +96,8 @@ docs/arquitetura.md             # decisões e detalhes
 
 ## Estado
 
-Projeto em construção: estrutura, serviços e menu prontos; build da ISO e
-instalador em disco são os próximos passos. Veja `docs/arquitetura.md`.
+v0.2.0: ISO com instalador, sistema squashfs somente-leitura, partição
+de dados e atualização automática A/B. Veja `docs/arquitetura.md`.
 
 ## Licença
 

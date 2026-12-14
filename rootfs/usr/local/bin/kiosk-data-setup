@@ -1,0 +1,36 @@
+#!/bin/sh
+# kiosk-data-setup — monta a partição de dados (KIOSK-DATA) e liga as
+# configurações persistentes. O sistema roda do squashfs somente-leitura
+# com overlay em RAM; só /data sobrevive ao reboot.
+set -eu
+
+mkdir -p /data
+if ! mountpoint -q /data; then
+    if [ -e /dev/disk/by-label/KIOSK-DATA ]; then
+        mount /dev/disk/by-label/KIOSK-DATA /data
+    else
+        # Rodando do pendrive sem instalação: dados só nesta sessão
+        mount -t tmpfs tmpfs /data
+    fi
+fi
+
+mkdir -p /data/kiosk /data/nm-connections /data/ssh /data/slots/a/live /data/slots/b/live
+
+# Configuração do painel persistente
+if [ ! -f /data/kiosk/kiosk.conf ]; then
+    cp /etc/kiosk/kiosk.conf /data/kiosk/kiosk.conf
+fi
+mount --bind /data/kiosk/kiosk.conf /etc/kiosk/kiosk.conf
+
+# Conexões de rede (Wi-Fi salvo sobrevive ao reboot)
+mkdir -p /etc/NetworkManager/system-connections
+mount --bind /data/nm-connections /etc/NetworkManager/system-connections
+chmod 700 /data/nm-connections
+
+# Chaves SSH do equipamento estáveis entre boots
+if ! ls /data/ssh/ssh_host_* >/dev/null 2>&1; then
+    ssh-keygen -A >/dev/null 2>&1 || true
+    cp /etc/ssh/ssh_host_* /data/ssh/ 2>/dev/null || true
+else
+    cp /data/ssh/ssh_host_* /etc/ssh/ 2>/dev/null || true
+fi

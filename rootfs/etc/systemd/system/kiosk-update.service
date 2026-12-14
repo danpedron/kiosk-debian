@@ -1,0 +1,8 @@
+[Unit]
+Description=Atualização automática do kiosk-debian (slots A/B)
+After=network-online.target kiosk-data.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kiosk-update

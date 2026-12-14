@@ -88,8 +88,10 @@ while true; do
         "5" "Status do equipamento" \
         "6" "Atualizar o sistema (apt)" \
         "7" "Shell de emergência" \
-        "8" "Reiniciar o equipamento" \
-        "9" "Desligar o equipamento" \
+        "8" "Instalar no disco local" \
+        "9" "Atualizar o sistema agora (slots A/B)" \
+        "10" "Reiniciar o equipamento" \
+        "11" "Desligar o equipamento" \
         3>&1 1>&2 2>&3) || OPCAO=""
 
     case "$OPCAO" in
@@ -100,8 +102,10 @@ while true; do
         5) status ;;
         6) atualizar ;;
         7) shell_emergencia ;;
-        8) systemctl reboot ;;
-        9) systemctl poweroff ;;
+        8) /usr/local/bin/kiosk-install ;;
+        9) clear; /usr/local/bin/kiosk-update; echo; echo "Enter para voltar."; read -r _ ;;
+        10) systemctl reboot ;;
+        11) systemctl poweroff ;;
         *) sleep 1 ;;  # Esc/cancelar: não sai do menu
     esac
 done

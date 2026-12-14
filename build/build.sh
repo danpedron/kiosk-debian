@@ -38,7 +38,8 @@ cat > config/hooks/normal/0100-kiosk.hook.chroot <<'HOOK'
 set -e
 id kiosk >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash kiosk
 usermod -aG video,input,render kiosk || true
-systemctl enable kiosk-browser.service kiosk-menu.service
+systemctl enable kiosk-browser.service kiosk-menu.service kiosk-data.service
+systemctl enable kiosk-update.timer
 systemctl enable NetworkManager.service ssh.service
 systemctl mask getty@tty1.service getty@tty2.service || true
 # journald com teto (painel 24/7 não enche o disco)
@@ -50,4 +51,9 @@ chmod +x config/hooks/normal/0100-kiosk.hook.chroot
 lb build
 
 mv live-image-amd64.hybrid.iso "$RAIZ/kiosk-debian-amd64.iso"
+# Artefatos da atualização automática (slots A/B): squashfs + kernel
+mkdir -p "$RAIZ/release"
+cp binary/live/filesystem.squashfs binary/live/vmlinuz binary/live/initrd.img "$RAIZ/release/"
+( cd "$RAIZ/release" && sha256sum filesystem.squashfs vmlinuz initrd.img > sha256sums.txt )
 echo "ISO gerada: $RAIZ/kiosk-debian-amd64.iso"
+echo "Artefatos de atualização em: $RAIZ/release/"

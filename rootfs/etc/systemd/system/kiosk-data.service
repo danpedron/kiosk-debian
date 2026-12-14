@@ -1,0 +1,13 @@
+[Unit]
+Description=Partição de dados/configurações do painel (KIOSK-DATA)
+DefaultDependencies=no
+After=local-fs.target
+Before=NetworkManager.service ssh.service kiosk-browser.service kiosk-menu.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kiosk-data-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -50,9 +50,21 @@ dados, sem JSON, editável por SSH com qualquer editor.
 
 ## Próximos passos
 
-1. Validar o build da ISO no live-build e testar em VM.
-2. Instalador simples para o disco interno (particionar + copiar sistema).
-3. Teste no netbook Atom N455 (vídeo GMA 3150: confirmar cage/Wayland;
+1. Teste no netbook Atom N455 (vídeo GMA 3150: confirmar cage/Wayland;
    se falhar, ativar o fallback Xorg).
-4. Atualização automática agendada (apt + reboot fora de horário).
-5. Suporte a múltiplas URLs em rodízio (slideshow de painéis).
+2. Rollback automático se o slot novo não completar o boot.
+3. Suporte a múltiplas URLs em rodízio (slideshow de painéis).
+
+
+## Instalação e atualização (v0.2.0)
+
+- `kiosk-install` (menu do tty1): particiona GPT (bios_grub + ESP +
+  KIOSK-DATA), copia squashfs/kernel para o slot A, instala GRUB
+  BIOS+UEFI com entradas A/B.
+- `kiosk-data-setup`: monta KIOSK-DATA em `/data` e liga por bind a
+  configuração, as conexões do NetworkManager e as chaves SSH.
+  Sem a partição (pendrive), usa tmpfs — nada persiste.
+- `kiosk-update` + timer 04:00: baixa `filesystem.squashfs`,
+  `vmlinuz`, `initrd.img` e `sha256sums.txt` da última release do
+  GitHub para o slot inativo, verifica, troca o padrão do GRUB e
+  reinicia. O build gera esses artefatos em `release/`.

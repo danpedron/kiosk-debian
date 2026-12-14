@@ -1,0 +1,71 @@
+#!/bin/sh
+# kiosk-update — atualização automática do sistema (slots A/B).
+#
+# O sistema roda de um squashfs somente-leitura. Atualizar = baixar o
+# squashfs novo da release do GitHub para o slot INATIVO, conferir o
+# sha256, trocar a entrada padrão do GRUB e reiniciar. Se algo der
+# errado, o slot anterior continua intacto (menu do GRUB ou tty1).
+# Configurações e rede ficam na partição de dados e não são tocadas.
+set -eu
+
+REPO="danpedron/kiosk-debian"
+CONF=/etc/kiosk/kiosk.conf
+# shellcheck disable=SC1090
+[ -f "$CONF" ] && . "$CONF"
+ATUALIZAR_AUTO="${ATUALIZAR_AUTO:-sim}"
+
+[ "$ATUALIZAR_AUTO" = "sim" ] || { echo "Atualização automática desligada."; exit 0; }
+mountpoint -q /data || { echo "Sem partição de dados; nada a fazer."; exit 0; }
+[ -e /dev/disk/by-label/KIOSK-DATA ] || { echo "Rodando do pendrive; atualização só no sistema instalado."; exit 0; }
+
+ATUAL=$(cat /data/slot-atual 2>/dev/null || echo a)
+if [ "$ATUAL" = "a" ]; then NOVO=b; else NOVO=a; fi
+VERSAO_ATUAL=$(cat /data/versao 2>/dev/null || echo "v0.0.0")
+
+echo "Consultando última release de $REPO (atual: $VERSAO_ATUAL, slot $ATUAL)..."
+JSON=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")
+VERSAO_NOVA=$(echo "$JSON" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)
+
+if [ -z "$VERSAO_NOVA" ] || [ "$VERSAO_NOVA" = "$VERSAO_ATUAL" ]; then
+    echo "Já está na versão mais recente ($VERSAO_ATUAL)."
+    exit 0
+fi
+
+BASE="https://github.com/$REPO/releases/download/$VERSAO_NOVA"
+TMP=/data/slots/$NOVO
+mkdir -p "$TMP/live"
+
+echo "Baixando $VERSAO_NOVA para o slot $NOVO..."
+for arq in filesystem.squashfs vmlinuz initrd.img sha256sums.txt; do
+    curl -fSL --retry 3 -o "$TMP/$arq.tmp" "$BASE/$arq"
+done
+
+echo "Conferindo sha256..."
+( cd "$TMP" && for f in filesystem.squashfs vmlinuz initrd.img; do
+      grep "  $f\$" sha256sums.txt.tmp | sed "s|  $f\$|  $f.tmp|"
+  done | sha256sum -c - )
+
+# Promove os arquivos do slot novo
+mv "$TMP/filesystem.squashfs.tmp" "$TMP/live/filesystem.squashfs"
+mkdir -p /boot-efi 2>/dev/null || true
+if ! mountpoint -q /boot-efi; then
+    mount /dev/disk/by-label/KIOSK-BOOT /boot-efi
+fi
+mkdir -p "/boot-efi/slots/$NOVO"
+mv "$TMP/vmlinuz.tmp"    "/boot-efi/slots/$NOVO/vmlinuz"
+mv "$TMP/initrd.img.tmp" "/boot-efi/slots/$NOVO/initrd.img"
+rm -f "$TMP/sha256sums.txt.tmp"
+sync
+
+# Troca o padrão do GRUB para o slot novo (A=0, B=1) e registra a versão.
+# O slot antigo fica como reserva: se o novo não subir, basta escolher
+# a outra entrada no menu do GRUB.
+if [ "$NOVO" = "a" ]; then PADRAO=0; else PADRAO=1; fi
+sed -i "s/^set default=.*/set default=$PADRAO/" /boot-efi/boot/grub/grub.cfg
+echo "$NOVO" > /data/slot-atual
+echo "$VERSAO_NOVA" > /data/versao
+sync
+umount /boot-efi || true
+
+echo "Atualizado para $VERSAO_NOVA (slot $NOVO). Reiniciando..."
+systemctl reboot

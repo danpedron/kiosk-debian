@@ -27,3 +27,11 @@ firmware-linux-free
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
+
+# Instalador, boot e atualização
+live-boot
+grub-pc-bin
+grub-efi-amd64-bin
+gdisk
+dosfstools
+curl
