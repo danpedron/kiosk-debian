@@ -15,7 +15,7 @@ rm -rf "$TRABALHO"; mkdir -p "$TRABALHO"
 cd "$TRABALHO"
 
 lb config \
-    --distribution bookworm \
+    --distribution trixie --archive-areas "main contrib non-free-firmware" \
     --architectures amd64 \
     --binary-images iso-hybrid \
     --bootappend-live "boot=live components consoleblank=0 quiet" \
