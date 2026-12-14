@@ -21,6 +21,7 @@ gravar() { # gravar CHAVE VALOR
 msg() { whiptail --title "$TITULO" --msgbox "$1" 10 70; }
 
 reiniciar_navegador() {
+    /usr/local/bin/kiosk-remote-save >/dev/null 2>&1 &
     systemctl restart kiosk-browser
     msg "Navegador reiniciado.\n\nCtrl+Alt+F2 volta para o painel."
 }

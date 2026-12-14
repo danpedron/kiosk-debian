@@ -1,0 +1,11 @@
+[Unit]
+Description=Salva configurações no servidor remoto 1x ao dia
+
+[Timer]
+OnBootSec=2min
+OnCalendar=daily
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

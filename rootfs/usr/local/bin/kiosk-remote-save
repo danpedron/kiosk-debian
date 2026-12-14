@@ -1,0 +1,61 @@
+#!/bin/sh
+# kiosk-remote-save — salva as configurações no servidor remoto.
+#
+# POST JSON para $URL_REMOTA (padrão:
+# https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php)
+# com o identificador único da instalação (/data/kiosk/id, gerado na
+# instalação/primeiro boot e estável entre atualizações A/B).
+#
+# Corpo do POST:
+# {
+#   "id":       "<uuid da instalação>",
+#   "hostname": "<nome do equipamento>",
+#   "versao":   "v0.2.0",
+#   "slot":     "a",
+#   "url":      "<URL do painel>",
+#   "config":   "<conteúdo integral do kiosk.conf>"
+# }
+#
+# Roda no boot, 1x ao dia (timer) e logo após alterações pelo menu.
+# Falha de rede/servidor não afeta o painel: só registra e sai.
+set -u
+
+CONF=/etc/kiosk/kiosk.conf
+# shellcheck disable=SC1090
+[ -f "$CONF" ] && . "$CONF"
+SALVAR_REMOTO="${SALVAR_REMOTO:-sim}"
+URL_REMOTA="${URL_REMOTA:-https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php}"
+
+[ "$SALVAR_REMOTO" = "sim" ] || exit 0
+
+ID_FILE=/data/kiosk/id
+mkdir -p /data/kiosk
+if [ ! -s "$ID_FILE" ]; then
+    cat /proc/sys/kernel/random/uuid > "$ID_FILE" 2>/dev/null \
+        || date +%s%N | sha256sum | cut -c1-36 > "$ID_FILE"
+fi
+ID=$(cat "$ID_FILE")
+VERSAO=$(cat /data/versao 2>/dev/null || cat /etc/kiosk/versao 2>/dev/null || echo "?")
+SLOT=$(cat /data/slot-atual 2>/dev/null || echo "?")
+
+# Monta o JSON escapando o conteúdo do kiosk.conf
+python3 - "$ID" "$VERSAO" "$SLOT" "${URL:-}" "$CONF" > /tmp/kiosk-remote.json <<'PY'
+import json, socket, sys
+id_, versao, slot, url, conf = sys.argv[1:6]
+print(json.dumps({
+    "id": id_,
+    "hostname": socket.gethostname(),
+    "versao": versao,
+    "slot": slot,
+    "url": url,
+    "config": open(conf).read(),
+}))
+PY
+
+if curl -fsS -m 30 -H "Content-Type: application/json" \
+        --data @/tmp/kiosk-remote.json "$URL_REMOTA" >/dev/null; then
+    echo "Configurações salvas em $URL_REMOTA (id $ID)."
+else
+    echo "Não foi possível salvar em $URL_REMOTA (rede ou servidor); painel segue normal." >&2
+fi
+rm -f /tmp/kiosk-remote.json

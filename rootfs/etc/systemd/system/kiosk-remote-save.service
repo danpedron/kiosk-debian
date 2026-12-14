@@ -1,0 +1,8 @@
+[Unit]
+Description=Salva configurações do painel no servidor remoto
+After=network-online.target kiosk-data.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kiosk-remote-save

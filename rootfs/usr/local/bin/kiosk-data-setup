@@ -34,3 +34,8 @@ if ! ls /data/ssh/ssh_host_* >/dev/null 2>&1; then
 else
     cp /data/ssh/ssh_host_* /etc/ssh/ 2>/dev/null || true
 fi
+
+# Identificador único da instalação (estável entre atualizações A/B)
+if [ ! -s /data/kiosk/id ]; then
+    cat /proc/sys/kernel/random/uuid > /data/kiosk/id 2>/dev/null || true
+fi

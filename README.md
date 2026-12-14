@@ -77,6 +77,8 @@ linha. Depois de editar manualmente, aplique com
 | `ESPERAR_REDE` | `sim` | `sim`, `nao` | Aguarda a rede subir (até 60 s) antes de abrir o navegador, para o painel não abrir em página de erro |
 | `MODO_GRAFICO` | `wayland` | `wayland`, `xorg` | `wayland` usa o compositor cage; `xorg` é o fallback para hardware antigo sem suporte a Wayland (ex.: vídeo GMA) |
 | `ATUALIZAR_AUTO` | `sim` | `sim`, `nao` | Liga/desliga a [atualização automática](#atualização-automática-slots-ab) diária |
+| `SALVAR_REMOTO` | `sim` | `sim`, `nao` | Liga/desliga o [salvamento remoto das configurações](#configurações-no-servidor-remoto) |
+| `URL_REMOTA` | `https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php` | qualquer URL | Endpoint que recebe o POST com as configurações |
 
 Exemplo completo:
 
@@ -89,6 +91,8 @@ MOSTRAR_CURSOR="nao"
 ESPERAR_REDE="sim"
 MODO_GRAFICO="wayland"
 ATUALIZAR_AUTO="sim"
+SALVAR_REMOTO="sim"
+URL_REMOTA="https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php"
 ```
 
 A versão do sistema fica em `/etc/kiosk/versao` (ex.: `v0.2.0`) e, no
@@ -131,6 +135,29 @@ Configurações, Wi-Fi e chaves SSH ficam na partição de dados e não são
 tocados pela atualização. No pendrive (sem instalação), a atualização
 automática não roda.
 
+## Configurações no servidor remoto
+
+Além da partição de dados, as configurações podem ficar salvas num
+servidor remoto — útil para inventário dos painéis e para recuperar a
+configuração se um disco morrer. Com `SALVAR_REMOTO="sim"` (padrão), o
+painel faz **POST JSON** para `URL_REMOTA` no boot, 1x ao dia e logo
+após qualquer alteração pelo menu do tty1:
+
+```json
+{
+  "id": "<uuid único da instalação>",
+  "hostname": "<nome do equipamento>",
+  "versao": "v0.2.0",
+  "slot": "a",
+  "url": "<URL do painel>",
+  "config": "<conteúdo integral do kiosk.conf>"
+}
+```
+
+O `id` é gerado na instalação/primeiro boot, fica em `/data/kiosk/id`
+e é estável entre atualizações A/B — é ele que identifica cada painel
+no servidor. Falha de rede ou do servidor não afeta o painel.
+
 ## Hora certa (NTP)
 
 O relógio sincroniza com os servidores do NTP.br via
@@ -159,6 +186,7 @@ ficam em `/data/ssh` e são as mesmas a cada boot (sem aviso de
 | `kiosk-data.service` | Monta `KIOSK-DATA` em `/data` e liga configuração/rede/SSH |
 | `kiosk-update.service` + `.timer` | Atualização automática A/B diária às 04:00 |
 | `systemd-timesyncd.service` | Sincroniza a hora com `a.ntp.br` e `b.ntp.br` |
+| `kiosk-remote-save.service` + `.timer` | Salva as configurações no servidor remoto (boot + diário) |
 
 Comandos úteis: `systemctl status kiosk-browser`,
 `journalctl -u kiosk-browser -f`, `systemctl restart kiosk-browser`.
@@ -207,6 +235,7 @@ rootfs/                         # arquivos copiados para dentro da imagem
   usr/local/bin/kiosk-install   # instalador no disco local
   usr/local/bin/kiosk-data-setup# monta a partição de dados
   usr/local/bin/kiosk-update    # atualização automática A/B
+  usr/local/bin/kiosk-remote-save # POST das configurações ao servidor remoto
 docs/arquitetura.md             # decisões e detalhes
 ```
 
