@@ -171,11 +171,12 @@ printf 't\n1\n0c\nw\n' | sudo fdisk /dev/sdX
 
 ## Splash de boot
 
-O boot mostra uma tela do Plymouth com a identidade do projeto
-(logo + "kiosk-debian" + **por @danpedron**) e barra de progresso,
-em vez das mensagens do kernel. Tema em
-`rootfs/usr/share/plymouth/themes/kiosk/` (`logo.png`, `kiosk.script`);
-para trocar a imagem, basta substituir o `logo.png` e gerar uma ISO nova.
+O boot mostra uma tela do Plymouth com a identidade do projeto —
+logo **TECH7**, "kiosk-debian" e **por @danpedron** — e barra de
+progresso, em vez das mensagens do kernel. O mesmo logo substitui o
+capacete padrão do live-build no menu de boot (isolinux/GRUB).
+Tema em `rootfs/usr/share/plymouth/themes/kiosk/` e imagens do menu em
+`config/bootloaders/*/splash.png`; logo original em `docs/tech7-logo.png`.
 
 ## Hora certa (NTP)
 
