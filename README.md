@@ -75,7 +75,7 @@ linha. Depois de editar manualmente, aplique com
 | `RECARREGAR_SEGUNDOS` | `0` | inteiro ≥ 0 | Recarrega a página a cada N segundos (watchdog de dashboard que trava). `0` = nunca |
 | `MOSTRAR_CURSOR` | `nao` | `sim`, `nao` | Mostra o cursor do mouse no painel. Com `nao`, ele some após 1 s parado |
 | `ESPERAR_REDE` | `sim` | `sim`, `nao` | Aguarda a rede subir (até 60 s) antes de abrir o navegador, para o painel não abrir em página de erro |
-| `MODO_GRAFICO` | `wayland` | `wayland`, `xorg` | `wayland` usa o compositor cage; `xorg` é o fallback para hardware antigo sem suporte a Wayland (ex.: vídeo GMA) |
+| `MODO_GRAFICO` | `xorg` | `xorg`, `wayland` | `xorg` é o padrão confiável em hardware antigo (troca de VT com Ctrl+Alt+F1/F2 funciona); `wayland` usa o compositor cage e cai para Xorg se sair rápido demais (tela preta em vídeo antigo) |
 | `ATUALIZAR_AUTO` | `sim` | `sim`, `nao` | Liga/desliga a [atualização automática](#atualização-automática-slots-ab) diária |
 | `SALVAR_REMOTO` | `sim` | `sim`, `nao` | Liga/desliga o [salvamento remoto das configurações](#configurações-no-servidor-remoto) |
 | `URL_REMOTA` | `https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php` | qualquer URL | Endpoint que recebe o POST com as configurações |
@@ -89,7 +89,7 @@ ROTACAO="normal"
 RECARREGAR_SEGUNDOS="3600"
 MOSTRAR_CURSOR="nao"
 ESPERAR_REDE="sim"
-MODO_GRAFICO="wayland"
+MODO_GRAFICO="xorg"
 ATUALIZAR_AUTO="sim"
 SALVAR_REMOTO="sim"
 URL_REMOTA="https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php"
@@ -157,6 +157,17 @@ após qualquer alteração pelo menu do tty1:
 O `id` é gerado na instalação/primeiro boot, fica em `/data/kiosk/id`
 e é estável entre atualizações A/B — é ele que identifica cada painel
 no servidor. Falha de rede ou do servidor não afeta o painel.
+
+## Pendrive não aparece no boot (BIOS antigo)
+
+BIOS de netbooks antigos ignoram pendrive cuja partição de boot tem
+tipo `0` (Vazia), padrão da ISO híbrida do live-build. O `build.sh`
+corrige isso na ISO gerada, mudando o tipo da partição 1 para `0c`
+(FAT32 LBA). Num pendrive já gravado, o conserto manual é:
+
+```bash
+printf 't\n1\n0c\nw\n' | sudo fdisk /dev/sdX
+```
 
 ## Splash de boot
 

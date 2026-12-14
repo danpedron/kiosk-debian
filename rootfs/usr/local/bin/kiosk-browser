@@ -62,13 +62,31 @@ if [ "$RECARREGAR_SEGUNDOS" -gt 0 ] 2>/dev/null; then
     ) &
 fi
 
+# Garante o tty2 na tela (o menu fica no tty1: Ctrl+Alt+F1 volta)
+chvt 2 2>/dev/null || true
+
+rodar_xorg() {
+    # Xorg: troca de VT com Ctrl+Alt+F1/F2 funciona de fábrica.
+    # É o modo confiável em hardware antigo (GMA etc.).
+    exec xinit /usr/bin/chromium $CHROMIUM_ARGS "$URL" -- :0 vt2 -nolisten tcp
+}
+
 case "$MODO_GRAFICO" in
     xorg)
-        exec xinit /usr/bin/chromium $CHROMIUM_ARGS "$URL" -- :0 vt2 -nolisten tcp
+        rodar_xorg
         ;;
     *)
-        # cage: compositor Wayland de janela única, feito para kiosk
-        exec cage -- /usr/bin/chromium --ozone-platform=wayland \
-            $CHROMIUM_ARGS "$URL"
+        # cage (Wayland). Em hardware antigo ele pode subir com a tela
+        # preta e travar a troca de VT; se sair rápido demais, cai
+        # para o Xorg em vez de ficar em loop de tela preta.
+        INICIO=$(date +%s)
+        cage -- /usr/bin/chromium --ozone-platform=wayland \
+            $CHROMIUM_ARGS "$URL" || true
+        DURACAO=$(( $(date +%s) - INICIO ))
+        if [ "$DURACAO" -lt 20 ]; then
+            echo "cage saiu em ${DURACAO}s; usando Xorg como fallback." >&2
+            rodar_xorg
+        fi
+        exit 1  # systemd reinicia
         ;;
 esac

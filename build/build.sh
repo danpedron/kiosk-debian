@@ -53,6 +53,10 @@ chmod +x config/hooks/normal/0100-kiosk.hook.chroot
 lb build
 
 mv live-image-amd64.hybrid.iso "$RAIZ/kiosk-debian-amd64.iso"
+# BIOS antigos de netbook ignoram pendrive cuja partição de boot tem
+# tipo 0 (Vazia), padrão da ISO híbrida. Muda para 0c (FAT32 LBA):
+# sem isso o pendrive nem aparece nas opções de boot (testado no Atom).
+printf 't\n1\n0c\nw\n' | fdisk "$RAIZ/kiosk-debian-amd64.iso" >/dev/null 2>&1 || true
 # Artefatos da atualização automática (slots A/B): squashfs + kernel
 mkdir -p "$RAIZ/release"
 cp binary/live/filesystem.squashfs binary/live/vmlinuz binary/live/initrd.img "$RAIZ/release/"
