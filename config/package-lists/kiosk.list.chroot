@@ -1,0 +1,29 @@
+# Painel
+chromium
+cage
+xserver-xorg
+xinit
+xdotool
+unclutter
+
+# Menu texto e rede
+whiptail
+network-manager
+openssh-server
+
+# Base e utilidades
+ca-certificates
+fonts-dejavu-core
+locales
+zram-tools
+sudo
+iproute2
+procps
+less
+nano
+
+# Firmware comum (Wi-Fi/vídeo de hardware antigo)
+firmware-linux-free
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros

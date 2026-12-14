@@ -1,0 +1,53 @@
+#!/bin/sh
+# build.sh — gera a ISO do kiosk-debian com live-build.
+# Uso: sudo ./build.sh   (numa máquina Debian/Ubuntu com live-build)
+set -eu
+
+cd "$(dirname "$0")/.."
+RAIZ=$(pwd)
+TRABALHO="$RAIZ/build/work"
+
+command -v lb >/dev/null 2>&1 || {
+    echo "live-build não encontrado: apt install live-build" >&2; exit 1; }
+[ "$(id -u)" = "0" ] || { echo "rode com sudo" >&2; exit 1; }
+
+rm -rf "$TRABALHO"; mkdir -p "$TRABALHO"
+cd "$TRABALHO"
+
+lb config \
+    --distribution bookworm \
+    --architectures amd64 \
+    --binary-images iso-hybrid \
+    --bootappend-live "boot=live components consoleblank=0 quiet" \
+    --debian-installer none \
+    --memtest none
+
+# Pacotes do painel
+mkdir -p config/package-lists
+cp "$RAIZ/config/package-lists/kiosk.list.chroot" config/package-lists/
+
+# Nosso rootfs por cima da imagem
+mkdir -p config/includes.chroot
+cp -a "$RAIZ/rootfs/." config/includes.chroot/
+chmod +x config/includes.chroot/usr/local/bin/kiosk-*
+
+# Hook: usuário kiosk, serviços ativos, sem getty nos tty1/tty2
+mkdir -p config/hooks/normal
+cat > config/hooks/normal/0100-kiosk.hook.chroot <<'HOOK'
+#!/bin/sh
+set -e
+id kiosk >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash kiosk
+usermod -aG video,input,render kiosk || true
+systemctl enable kiosk-browser.service kiosk-menu.service
+systemctl enable NetworkManager.service ssh.service
+systemctl mask getty@tty1.service getty@tty2.service || true
+# journald com teto (painel 24/7 não enche o disco)
+mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nSystemMaxUse=100M\n' > /etc/systemd/journald.conf.d/kiosk.conf
+HOOK
+chmod +x config/hooks/normal/0100-kiosk.hook.chroot
+
+lb build
+
+mv live-image-amd64.hybrid.iso "$RAIZ/kiosk-debian-amd64.iso"
+echo "ISO gerada: $RAIZ/kiosk-debian-amd64.iso"

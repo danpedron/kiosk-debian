@@ -1,0 +1,107 @@
+#!/bin/sh
+# kiosk-menu — menu texto de configuração no tty1 (whiptail).
+# Chamado pelo serviço kiosk-menu.service, em loop, sem login.
+set -u
+
+CONF=/etc/kiosk/kiosk.conf
+TITULO="kiosk-debian — configuração do painel"
+
+ler() { # ler CHAVE -> valor atual do kiosk.conf
+    sed -n "s/^$1=\"\\(.*\\)\"/\\1/p" "$CONF" | head -n1
+}
+
+gravar() { # gravar CHAVE VALOR
+    if grep -q "^$1=" "$CONF"; then
+        sed -i "s|^$1=.*|$1=\"$2\"|" "$CONF"
+    else
+        echo "$1=\"$2\"" >> "$CONF"
+    fi
+}
+
+msg() { whiptail --title "$TITULO" --msgbox "$1" 10 70; }
+
+reiniciar_navegador() {
+    systemctl restart kiosk-browser
+    msg "Navegador reiniciado.\n\nCtrl+Alt+F2 volta para o painel."
+}
+
+configurar_url() {
+    atual=$(ler URL)
+    nova=$(whiptail --title "$TITULO" --inputbox \
+        "URL exibida no painel:" 10 70 "$atual" 3>&1 1>&2 2>&3) || return
+    [ -n "$nova" ] || return
+    gravar URL "$nova"
+    reiniciar_navegador
+}
+
+configurar_zoom() {
+    atual=$(ler ZOOM)
+    novo=$(whiptail --title "$TITULO" --inputbox \
+        "Zoom da página (1.0 = 100%, 1.5 = 150%):" 10 70 "$atual" \
+        3>&1 1>&2 2>&3) || return
+    [ -n "$novo" ] || return
+    gravar ZOOM "$novo"
+    reiniciar_navegador
+}
+
+configurar_rede() {
+    # NetworkManager em modo texto: lista redes Wi-Fi e conecta
+    if command -v nmtui >/dev/null 2>&1; then
+        nmtui
+    else
+        msg "NetworkManager não encontrado.\nUse o shell para configurar a rede."
+        return
+    fi
+    msg "Rede configurada.\nIP atual: $(hostname -I 2>/dev/null || echo '?')"
+}
+
+status() {
+    url=$(ler URL)
+    ip=$(hostname -I 2>/dev/null || echo "?")
+    up=$(uptime -p 2>/dev/null || uptime)
+    nav=$(systemctl is-active kiosk-browser 2>/dev/null || echo "?")
+    msg "URL do painel: $url\nIP: $ip\nNavegador: $nav\nUptime: $up"
+}
+
+atualizar() {
+    clear
+    echo "Atualizando o sistema (apt)..."
+    apt-get update && apt-get -y upgrade
+    echo
+    echo "Pressione Enter para voltar ao menu."
+    read -r _
+}
+
+shell_emergencia() {
+    clear
+    echo "Shell de emergência. Digite 'exit' para voltar ao menu."
+    /bin/bash --login || /bin/sh
+}
+
+while true; do
+    OPCAO=$(whiptail --title "$TITULO" --menu \
+        "Ctrl+Alt+F2 = painel | Ctrl+Alt+F1 = este menu" 20 70 10 \
+        "1" "Configurar URL do painel" \
+        "2" "Configurar zoom" \
+        "3" "Configurar rede (Wi-Fi/cabo)" \
+        "4" "Reiniciar o navegador" \
+        "5" "Status do equipamento" \
+        "6" "Atualizar o sistema (apt)" \
+        "7" "Shell de emergência" \
+        "8" "Reiniciar o equipamento" \
+        "9" "Desligar o equipamento" \
+        3>&1 1>&2 2>&3) || OPCAO=""
+
+    case "$OPCAO" in
+        1) configurar_url ;;
+        2) configurar_zoom ;;
+        3) configurar_rede ;;
+        4) reiniciar_navegador ;;
+        5) status ;;
+        6) atualizar ;;
+        7) shell_emergencia ;;
+        8) systemctl reboot ;;
+        9) systemctl poweroff ;;
+        *) sleep 1 ;;  # Esc/cancelar: não sai do menu
+    esac
+done

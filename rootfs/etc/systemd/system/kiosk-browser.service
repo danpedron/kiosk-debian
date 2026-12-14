@@ -1,0 +1,22 @@
+[Unit]
+Description=Painel kiosk (cage + Chromium em tela cheia, tty2)
+After=network-online.target systemd-user-sessions.service
+Wants=network-online.target
+Conflicts=getty@tty2.service
+
+[Service]
+Type=simple
+User=kiosk
+PAMName=login
+TTYPath=/dev/tty2
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/usr/local/bin/kiosk-browser
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

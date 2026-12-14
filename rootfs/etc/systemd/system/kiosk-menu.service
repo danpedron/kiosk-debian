@@ -1,0 +1,19 @@
+[Unit]
+Description=Menu texto de configuração do painel (tty1)
+After=systemd-user-sessions.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=root
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=tty
+ExecStart=/usr/local/bin/kiosk-menu
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,74 @@
+#!/bin/sh
+# kiosk-browser — sobe o Chromium em tela cheia (tty2).
+# Lê /etc/kiosk/kiosk.conf. Chamado pelo serviço kiosk-browser.service.
+set -eu
+
+CONF=/etc/kiosk/kiosk.conf
+# shellcheck disable=SC1090
+[ -f "$CONF" ] && . "$CONF"
+
+URL="${URL:-https://example.org/painel}"
+ZOOM="${ZOOM:-1.0}"
+ROTACAO="${ROTACAO:-normal}"
+RECARREGAR_SEGUNDOS="${RECARREGAR_SEGUNDOS:-0}"
+MOSTRAR_CURSOR="${MOSTRAR_CURSOR:-nao}"
+ESPERAR_REDE="${ESPERAR_REDE:-sim}"
+MODO_GRAFICO="${MODO_GRAFICO:-wayland}"
+
+# Aguarda rede (dashboard sem rede só mostra erro)
+if [ "$ESPERAR_REDE" = "sim" ]; then
+    i=0
+    while [ "$i" -lt 60 ]; do
+        ip route get 1.1.1.1 >/dev/null 2>&1 && break
+        i=$((i + 1)); sleep 1
+    done
+fi
+
+# Perfil descartável: painel não guarda sessão nem cache entre boots
+PERFIL=/tmp/kiosk-chromium
+rm -rf "$PERFIL"; mkdir -p "$PERFIL"
+
+CHROMIUM_ARGS="
+    --kiosk
+    --no-first-run
+    --disable-infobars
+    --disable-session-crashed-bubble
+    --disable-features=TranslateUI
+    --check-for-update-interval=31536000
+    --user-data-dir=$PERFIL
+    --force-device-scale-factor=$ZOOM
+    --autoplay-policy=no-user-gesture-required
+"
+# Hardware fraco (Atom/GMA): GPU costuma atrapalhar mais que ajudar
+CHROMIUM_ARGS="$CHROMIUM_ARGS --disable-gpu --disable-software-rasterizer"
+
+if [ "$MOSTRAR_CURSOR" != "sim" ]; then
+    # cage esconde o cursor após inatividade; no Xorg usa-se unclutter
+    export CAGE_CURSOR_TIMEOUT=1
+fi
+
+# Recarregamento periódico opcional (watchdog de dashboard)
+if [ "$RECARREGAR_SEGUNDOS" -gt 0 ] 2>/dev/null; then
+    (
+        while sleep "$RECARREGAR_SEGUNDOS"; do
+            # F5 na janela do Chromium
+            if [ "$MODO_GRAFICO" = "xorg" ]; then
+                DISPLAY=:0 xdotool key F5 2>/dev/null || true
+            fi
+            # Em Wayland/cage não há injeção de tecla simples:
+            # o recarregamento é feito reiniciando o serviço.
+            [ "$MODO_GRAFICO" != "xorg" ] && systemctl restart kiosk-browser
+        done
+    ) &
+fi
+
+case "$MODO_GRAFICO" in
+    xorg)
+        exec xinit /usr/bin/chromium $CHROMIUM_ARGS "$URL" -- :0 vt2 -nolisten tcp
+        ;;
+    *)
+        # cage: compositor Wayland de janela única, feito para kiosk
+        exec cage -- /usr/bin/chromium --ozone-platform=wayland \
+            $CHROMIUM_ARGS "$URL"
+        ;;
+esac
