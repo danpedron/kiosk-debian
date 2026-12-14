@@ -42,6 +42,9 @@ systemctl enable kiosk-browser.service kiosk-menu.service kiosk-data.service
 systemctl enable kiosk-update.timer kiosk-remote-save.timer
 systemctl enable NetworkManager.service ssh.service systemd-timesyncd.service
 systemctl mask getty@tty1.service getty@tty2.service || true
+# Sem getty nos demais TTYs: o live-config tenta autologin do usuário
+# "user" e fica em loop de "Authentication failure" (Alt+F3 no Atom)
+systemctl mask getty@tty3.service getty@tty4.service getty@tty5.service getty@tty6.service || true
 # Splash de boot com a identidade do projeto
 plymouth-set-default-theme kiosk || true
 # journald com teto (painel 24/7 não enche o disco)
