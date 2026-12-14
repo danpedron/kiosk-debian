@@ -38,3 +38,4 @@ curl
 
 # Splash de boot
 plymouth
+systemd-timesyncd
