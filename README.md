@@ -17,80 +17,182 @@ boot ──► systemd ──┬─► tty1: kiosk-menu   (menu texto de configu
 
 - **tty2** roda o compositor Wayland mínimo [cage](https://github.com/cage-kiosk/cage)
   com o Chromium em modo `--kiosk`. Se o Chromium cair, o systemd reinicia.
-- **tty1** roda o `kiosk-menu` (whiptail): trocar a URL, configurar Wi-Fi
-  (NetworkManager/`nmcli`), reiniciar o navegador, atualizar o sistema,
-  abrir um shell, desligar/reiniciar.
-- A configuração vive em `/etc/kiosk/kiosk.conf` (URL, zoom, rotação,
-  tempo de recarregamento, cursor visível ou não).
+- **tty1** roda o `kiosk-menu` (whiptail), sem login: é a tela de setup
+  do aparelho (ver [Menu do tty1](#menu-do-tty1)).
 - Trocar de tela: `Ctrl+Alt+F1` (menu) ⇄ `Ctrl+Alt+F2` (painel).
+- O sistema roda de um **squashfs somente-leitura** com overlay em RAM,
+  tanto no pendrive quanto instalado. Só a partição de dados é gravável.
+
+## Instalação
+
+1. Baixe a ISO da [última release](../../releases/latest) e grave num
+   pendrive (`dd` ou Ventoy).
+2. Inicie o equipamento pelo pendrive. Ele já sobe como painel.
+3. `Ctrl+Alt+F1` → **Instalar no disco local** → escolha o disco e
+   confirme (o disco é apagado).
+4. Remova o pendrive e reinicie: o painel sobe do disco.
+
+### Layout do disco instalado (GPT)
+
+| Partição | Tamanho | Conteúdo |
+|---|---|---|
+| `bios_grub` | 1 MiB | boot BIOS (netbooks antigos) |
+| `KIOSK-BOOT` (ESP, FAT32) | 512 MiB | GRUB (BIOS + UEFI) e kernel/initrd dos slots A e B (`/slots/a`, `/slots/b`) |
+| `KIOSK-DATA` (ext4) | restante | squashfs dos slots (`/slots/a/live`, `/slots/b/live`), configurações, Wi-Fi, chaves SSH |
+
+O GRUB tem duas entradas, **slot A** e **slot B** (timeout de 3 s). O
+sistema ativo é um deles; o outro é a reserva para atualização/rollback.
+
+### Partição de dados (`KIOSK-DATA`, montada em `/data`)
+
+```
+/data/
+├── kiosk/kiosk.conf        # configuração do painel (persistente)
+├── nm-connections/         # conexões do NetworkManager (Wi-Fi salvo)
+├── ssh/                    # chaves SSH do equipamento
+├── slots/a/live/filesystem.squashfs
+├── slots/b/live/filesystem.squashfs
+├── slot-atual              # "a" ou "b"
+└── versao                  # ex.: v0.2.0
+```
+
+No boot, o serviço `kiosk-data` monta a partição e liga esses itens ao
+sistema por bind mount. Rodando do pendrive (sem a partição), `/data` é
+um tmpfs: nada persiste entre boots.
+
+## Configuração — todos os parâmetros
+
+Arquivo: **`/etc/kiosk/kiosk.conf`** (no sistema instalado, é o mesmo
+arquivo de `/data/kiosk/kiosk.conf`). Formato `CHAVE="valor"`, uma por
+linha. Depois de editar manualmente, aplique com
+`systemctl restart kiosk-browser` (o menu do tty1 já faz isso).
+
+| Parâmetro | Padrão | Valores | Descrição |
+|---|---|---|---|
+| `URL` | `https://example.org/painel` | qualquer URL | Página exibida em tela cheia no painel |
+| `ZOOM` | `1.0` | número decimal | Zoom da página (`1.0` = 100%, `1.5` = 150%, `0.8` = 80%) |
+| `ROTACAO` | `normal` | `normal`, `90`, `180`, `270` | Rotação da tela, em graus (painel montado na vertical etc.) |
+| `RECARREGAR_SEGUNDOS` | `0` | inteiro ≥ 0 | Recarrega a página a cada N segundos (watchdog de dashboard que trava). `0` = nunca |
+| `MOSTRAR_CURSOR` | `nao` | `sim`, `nao` | Mostra o cursor do mouse no painel. Com `nao`, ele some após 1 s parado |
+| `ESPERAR_REDE` | `sim` | `sim`, `nao` | Aguarda a rede subir (até 60 s) antes de abrir o navegador, para o painel não abrir em página de erro |
+| `MODO_GRAFICO` | `wayland` | `wayland`, `xorg` | `wayland` usa o compositor cage; `xorg` é o fallback para hardware antigo sem suporte a Wayland (ex.: vídeo GMA) |
+| `ATUALIZAR_AUTO` | `sim` | `sim`, `nao` | Liga/desliga a [atualização automática](#atualização-automática-slots-ab) diária |
+
+Exemplo completo:
+
+```ini
+URL="https://homeassistant.local:8123/lovelace/painel"
+ZOOM="1.25"
+ROTACAO="normal"
+RECARREGAR_SEGUNDOS="3600"
+MOSTRAR_CURSOR="nao"
+ESPERAR_REDE="sim"
+MODO_GRAFICO="wayland"
+ATUALIZAR_AUTO="sim"
+```
+
+A versão do sistema fica em `/etc/kiosk/versao` (ex.: `v0.2.0`) e, no
+sistema instalado, também em `/data/versao` — é ela que a atualização
+automática compara com a última release.
+
+## Menu do tty1
+
+`Ctrl+Alt+F1` abre o menu (sem login; `Ctrl+Alt+F2` volta ao painel):
+
+| Opção | O que faz |
+|---|---|
+| Configurar URL do painel | Edita `URL` e reinicia o navegador |
+| Configurar zoom | Edita `ZOOM` e reinicia o navegador |
+| Configurar rede (Wi-Fi/cabo) | Abre o `nmtui` (NetworkManager em modo texto); a conexão salva persiste na partição de dados |
+| Reiniciar o navegador | `systemctl restart kiosk-browser` |
+| Status do equipamento | URL atual, IP, estado do navegador e uptime |
+| Atualizar o sistema (apt) | `apt update && apt upgrade` na sessão atual (não persiste no squashfs; para atualizar de verdade, use a atualização A/B) |
+| Shell de emergência | Shell root para diagnóstico (`exit` volta ao menu) |
+| Instalar no disco local | Roda o instalador (apaga o disco escolhido) |
+| Atualizar o sistema agora (slots A/B) | Força a verificação de atualização sem esperar o horário |
+| Reiniciar o equipamento | `systemctl reboot` |
+| Desligar o equipamento | `systemctl poweroff` |
+
+## Atualização automática (slots A/B)
+
+Com `ATUALIZAR_AUTO="sim"` (padrão), todo dia às **04:00** (com até
+30 min de atraso aleatório, timer `kiosk-update.timer`) o painel:
+
+1. Consulta a última release deste repositório no GitHub.
+2. Se a versão for nova, baixa `filesystem.squashfs`, `vmlinuz`,
+   `initrd.img` e `sha256sums.txt` para o **slot inativo**.
+3. Confere o sha256 de todos os arquivos. Se algo falhar, nada muda.
+4. Troca a entrada padrão do GRUB para o slot novo, registra a versão
+   em `/data/versao` e reinicia.
+
+O slot anterior fica intacto como reserva: se o novo não subir, escolha
+a outra entrada no menu do GRUB (timeout de 3 s no boot).
+Configurações, Wi-Fi e chaves SSH ficam na partição de dados e não são
+tocados pela atualização. No pendrive (sem instalação), a atualização
+automática não roda.
+
+## Acesso remoto (SSH)
+
+O serviço SSH vem ativo. Usuário: **`kiosk`**. As chaves do equipamento
+ficam em `/data/ssh` e são as mesmas a cada boot (sem aviso de
+"host key changed" depois de reiniciar ou atualizar).
+
+## Serviços systemd
+
+| Serviço | Função |
+|---|---|
+| `kiosk-browser.service` | tty2: cage/Xorg + Chromium em tela cheia (`Restart=always`) |
+| `kiosk-menu.service` | tty1: menu texto de configuração (`Restart=always`) |
+| `kiosk-data.service` | Monta `KIOSK-DATA` em `/data` e liga configuração/rede/SSH |
+| `kiosk-update.service` + `.timer` | Atualização automática A/B diária às 04:00 |
+
+Comandos úteis: `systemctl status kiosk-browser`,
+`journalctl -u kiosk-browser -f`, `systemctl restart kiosk-browser`.
+O journald tem teto de 100 MiB para não encher o disco.
+
+## Gerar a imagem
+
+Pré-requisitos (numa máquina Debian/Ubuntu): `live-build`, `sudo` e
+espaço em disco **com permissão de execução** (o debootstrap recusa
+montagem `noexec`).
+
+```bash
+cd build
+sudo ./build.sh
+```
+
+Saídas:
+
+- `kiosk-debian-amd64.iso` — imagem híbrida BIOS/UEFI para pendrive
+- `release/` — artefatos da atualização automática:
+  `filesystem.squashfs`, `vmlinuz`, `initrd.img`, `sha256sums.txt`
+
+Para publicar uma versão: crie a release no GitHub com a tag da versão
+(ex.: `v0.2.0`, a mesma de `rootfs/etc/kiosk/versao`) e anexe a ISO e os
+quatro artefatos de `release/`. Os painéis instalados se atualizam
+sozinhos a partir dela.
 
 ## Por que Debian e não LFS
 
 LFS daria uma imagem menor, mas cada atualização de segurança do Chromium
 viraria recompilação manual — inviável num painel que fica ligado 24/7.
-Com Debian (live-build) ganhamos: pacotes assinados, `apt upgrade` para o
-Chromium, drivers de vídeo/Wi-Fi prontos e build reproduzível da ISO.
-
-## Gerar a imagem
-
-Pré-requisitos (numa máquina Debian/Ubuntu): `live-build`, `sudo`.
-
-```bash
-cd build
-sudo ./build.sh
-# gera kiosk-debian-amd64.iso
-```
-
-Grave a ISO num pendrive (`dd` ou Ventoy), inicie o netbook por ele e,
-no menu do tty1, escolha **Instalar no disco local**.
-
-## Sistema instalado: squashfs somente-leitura + dados
-
-O instalador particiona o disco (GPT) em:
-
-- **ESP (512 MiB)** — GRUB (BIOS e UEFI) + kernel/initrd dos slots A e B
-- **KIOSK-DATA (restante)** — squashfs dos slots A/B, configurações
-  (`kiosk.conf`), conexões Wi-Fi e chaves SSH
-
-O sistema roda do **squashfs somente-leitura** com overlay em RAM:
-queda de energia não corrompe nada e o painel sempre volta igual.
-Só a partição de dados é gravável.
-
-## Atualização automática (slots A/B)
-
-Todo dia às 04:00 (timer systemd, desligável com `ATUALIZAR_AUTO="nao"`
-no `kiosk.conf`), o painel consulta a última release deste repositório.
-Havendo versão nova, baixa o squashfs para o slot inativo, confere o
-sha256, troca o padrão do GRUB e reinicia. O slot anterior fica intacto
-como reserva — se o novo não subir, basta escolher a outra entrada no
-menu do GRUB. Configurações e rede não são tocadas.
-
-## Configuração
-
-`/etc/kiosk/kiosk.conf`:
-
-```ini
-URL="https://example.org/painel"
-ZOOM="1.0"
-ROTACAO="normal"          # normal | 90 | 180 | 270
-RECARREGAR_SEGUNDOS="0"   # 0 = nunca; >0 recarrega a página periodicamente
-MOSTRAR_CURSOR="nao"
-ESPERAR_REDE="sim"        # aguarda rede antes de abrir o navegador
-```
-
-O menu do tty1 edita esse arquivo; também dá para editar via SSH
-(o serviço SSH vem ativo, usuário `kiosk`).
+Com Debian (live-build) ganhamos: pacotes assinados, drivers de
+vídeo/Wi-Fi prontos e build reproduzível da ISO.
 
 ## Estrutura do repositório
 
 ```
-build/build.sh                  # monta a ISO com live-build
+build/build.sh                  # monta a ISO + artefatos de atualização
 config/package-lists/           # pacotes incluídos na imagem
 rootfs/                         # arquivos copiados para dentro da imagem
-  etc/kiosk/kiosk.conf          # configuração do painel
-  etc/systemd/system/           # serviços do navegador e do menu
-  usr/local/bin/kiosk-browser   # sobe cage + Chromium
+  etc/kiosk/kiosk.conf          # configuração do painel (parâmetros acima)
+  etc/kiosk/versao              # versão do sistema
+  etc/systemd/system/           # serviços do painel, menu, dados e update
+  usr/local/bin/kiosk-browser   # sobe cage/Xorg + Chromium
   usr/local/bin/kiosk-menu      # menu texto do tty1
+  usr/local/bin/kiosk-install   # instalador no disco local
+  usr/local/bin/kiosk-data-setup# monta a partição de dados
+  usr/local/bin/kiosk-update    # atualização automática A/B
 docs/arquitetura.md             # decisões e detalhes
 ```
 
