@@ -40,7 +40,7 @@ id kiosk >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash kiosk
 usermod -aG video,input,render kiosk || true
 systemctl enable kiosk-browser.service kiosk-menu.service kiosk-data.service
 systemctl enable kiosk-update.timer
-systemctl enable NetworkManager.service ssh.service
+systemctl enable NetworkManager.service ssh.service systemd-timesyncd.service
 systemctl mask getty@tty1.service getty@tty2.service || true
 # journald com teto (painel 24/7 não enche o disco)
 mkdir -p /etc/systemd/journald.conf.d

@@ -131,6 +131,19 @@ Configurações, Wi-Fi e chaves SSH ficam na partição de dados e não são
 tocados pela atualização. No pendrive (sem instalação), a atualização
 automática não roda.
 
+## Hora certa (NTP)
+
+O relógio sincroniza com os servidores do NTP.br via
+`systemd-timesyncd` (`/etc/systemd/timesyncd.conf.d/kiosk.conf`):
+
+```ini
+[Time]
+NTP=a.ntp.br b.ntp.br
+FallbackNTP=pool.ntp.br
+```
+
+Conferir com `timedatectl status` (campo *System clock synchronized*).
+
 ## Acesso remoto (SSH)
 
 O serviço SSH vem ativo. Usuário: **`kiosk`**. As chaves do equipamento
@@ -145,6 +158,7 @@ ficam em `/data/ssh` e são as mesmas a cada boot (sem aviso de
 | `kiosk-menu.service` | tty1: menu texto de configuração (`Restart=always`) |
 | `kiosk-data.service` | Monta `KIOSK-DATA` em `/data` e liga configuração/rede/SSH |
 | `kiosk-update.service` + `.timer` | Atualização automática A/B diária às 04:00 |
+| `systemd-timesyncd.service` | Sincroniza a hora com `a.ntp.br` e `b.ntp.br` |
 
 Comandos úteis: `systemctl status kiosk-browser`,
 `journalctl -u kiosk-browser -f`, `systemctl restart kiosk-browser`.
