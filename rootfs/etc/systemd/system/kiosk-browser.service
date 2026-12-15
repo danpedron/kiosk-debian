@@ -1,7 +1,6 @@
 [Unit]
 Description=Painel kiosk (cage + Chromium em tela cheia, tty2)
-After=network-online.target systemd-user-sessions.service
-Wants=network-online.target
+After=kiosk-data.service systemd-user-sessions.service
 Conflicts=getty@tty2.service
 
 [Service]

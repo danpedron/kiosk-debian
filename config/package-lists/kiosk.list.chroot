@@ -39,3 +39,6 @@ curl
 # Splash de boot
 plymouth
 systemd-timesyncd
+parted
+xserver-xorg-input-libinput
+xserver-xorg-legacy

@@ -1,6 +1,7 @@
 [Unit]
 Description=Menu texto de configuração do painel (tty1)
-After=systemd-user-sessions.service
+After=kiosk-data.service
+DefaultDependencies=no
 Conflicts=getty@tty1.service
 
 [Service]
@@ -16,4 +17,4 @@ Restart=always
 RestartSec=2
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=basic.target
