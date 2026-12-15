@@ -16,26 +16,26 @@ function responder(int $codigo, array $corpo): void {
 // Mitigação simples: só aceita o User-Agent do painel (está no fonte
 // público, não é autenticação — só filtra scanner e curioso).
 if (($_SERVER['HTTP_USER_AGENT'] ?? '') !== 'kiosk-debian-painel/1.0 (+https://github.com/danpedron/kiosk-debian)') {
-    responder(403, ['ok' => false, 'erro' => 'user-agent não reconhecido']);
+    responder(403, ['ok' => false, 'erro' => 'Requisição inválida']);
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    responder(405, ['ok' => false, 'erro' => 'use POST']);
+    responder(405, ['ok' => false, 'erro' => 'Requisição inválida']);
 }
 
 $bruto = file_get_contents('php://input', false, null, 0, 65537);
 if ($bruto === false || strlen($bruto) > 65536) {
-    responder(413, ['ok' => false, 'erro' => 'corpo grande demais (máx. 64 KiB)']);
+    responder(413, ['ok' => false, 'erro' => 'Requisição inválida']);
 }
 
 $dados = json_decode($bruto, true);
 if (!is_array($dados)) {
-    responder(400, ['ok' => false, 'erro' => 'JSON inválido']);
+    responder(400, ['ok' => false, 'erro' => 'Requisição inválida']);
 }
 
 $id = (string)($dados['id'] ?? '');
 if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $id)) {
-    responder(400, ['ok' => false, 'erro' => 'id deve ser um UUID']);
+    responder(400, ['ok' => false, 'erro' => 'Requisição inválida']);
 }
 $id = strtolower($id);
 
@@ -55,7 +55,7 @@ $dir = $base . '/' . $id;
 $historico = $dir . '/historico';
 foreach ([$base, $dir, $historico] as $d) {
     if (!is_dir($d) && !mkdir($d, 0700, true) && !is_dir($d)) {
-        responder(500, ['ok' => false, 'erro' => 'não foi possível criar a pasta de dados']);
+        responder(500, ['ok' => false, 'erro' => 'Erro interno']);
     }
     @chmod($d, 0700);
 }
@@ -76,7 +76,7 @@ $ok = $gravar($dir . '/latest.json', $json)
    && $gravar($historico . '/' . $carimbo . '.json', $json);
 
 if (!$ok) {
-    responder(500, ['ok' => false, 'erro' => 'falha ao gravar']);
+    responder(500, ['ok' => false, 'erro' => 'Erro interno']);
 }
 
 responder(200, ['ok' => true, 'id' => $id, 'recebido_em' => $registro['recebido_em']]);
