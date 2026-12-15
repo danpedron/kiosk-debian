@@ -282,5 +282,5 @@ de trabalho (o `/` tem pouco espaço). Como o `/mnt/dados2` é montado
 ```bash
 mkdir -p /root/kiosk-build
 mount --bind /mnt/dados2/@temp/kiosk-build /root/kiosk-build
-mount -o remount,exec,bind /root/kiosk-build
+mount -o remount,exec,dev,suid,bind /root/kiosk-build
 ```

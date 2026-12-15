@@ -1,9 +1,0 @@
-#!/bin/sh
-# Substitui o splash padrao do live-build (capacete) pelo TECH7.
-set -e
-for destino in binary/isolinux/splash.png binary/boot/grub/splash.png; do
-    if [ -d "$(dirname "$destino")" ]; then
-        cp config/bootloaders/isolinux/splash.png "$destino" 2>/dev/null || \
-        cp ../config/bootloaders/isolinux/splash.png "$destino" || true
-    fi
-done

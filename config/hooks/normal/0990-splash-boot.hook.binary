@@ -1,0 +1,16 @@
+#!/bin/sh
+# Substitui o splash padrao do live-build (capacete) pelo TECH7.
+# Hooks .hook.binary executam a partir do diretorio binary/ da arvore
+# de trabalho; a config fica em ../config (fallback: live-build/config).
+set -e
+origem=""
+for candidato in ../config/bootloaders/isolinux/splash.png \
+                 live-build/config/bootloaders/isolinux/splash.png; do
+    if [ -f "$candidato" ]; then origem="$candidato"; break; fi
+done
+[ -n "$origem" ] || { echo "splash TECH7 nao encontrado" >&2; exit 1; }
+for destino in isolinux/splash.png boot/grub/splash.png; do
+    if [ -d "$(dirname "$destino")" ]; then
+        cp "$origem" "$destino"
+    fi
+done

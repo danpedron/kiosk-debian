@@ -29,6 +29,10 @@ cp "$RAIZ/config/package-lists/kiosk.list.chroot" config/package-lists/
 # Nosso rootfs por cima da imagem
 mkdir -p config/includes.chroot
 cp -a "$RAIZ/rootfs/." config/includes.chroot/
+cp -a "$RAIZ/config/bootloaders" config/
+mkdir -p config/hooks/normal
+cp "$RAIZ/config/hooks/normal/0990-splash-boot.hook.binary" config/hooks/normal/
+chmod +x config/hooks/normal/0990-splash-boot.hook.binary
 chmod +x config/includes.chroot/usr/local/bin/kiosk-*
 
 # Hook: usuário kiosk, serviços ativos, sem getty nos tty1/tty2
