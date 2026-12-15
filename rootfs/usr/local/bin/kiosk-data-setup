@@ -17,6 +17,34 @@ fi
 # live-boot pode montar a partição de dados somente-leitura; garante rw
 mount -o remount,rw /data 2>/dev/null || true
 
+# Confirmação de atualização A/B: o slot que realmente subiu vem da
+# linha de comando do kernel (live-media-path=/slots/X/live). Boot
+# pelo pendrive não tem esse parâmetro e não mexe em nada.
+RODANDO=$(sed -n 's|.*live-media-path=/slots/\([ab]\)/live.*|\1|p' /proc/cmdline)
+if [ -n "$RODANDO" ] && [ -e /dev/disk/by-label/KIOSK-DATA ]; then
+    if [ -f /data/slot-pendente ]; then
+        read -r PENDENTE_SLOT PENDENTE_VERSAO < /data/slot-pendente || true
+        if [ "${PENDENTE_SLOT:-}" != "$RODANDO" ]; then
+            # O slot novo não subiu e o boot caiu no antigo: volta o
+            # padrão do GRUB para o slot que funciona, para não
+            # tentar o quebrado a cada reinício.
+            if [ "$RODANDO" = "a" ]; then PADRAO=0; else PADRAO=1; fi
+            mkdir -p /boot-efi 2>/dev/null || true
+            if mount /dev/disk/by-label/KIOSK-BOOT /boot-efi 2>/dev/null; then
+                sed -i "s/^set default=.*/set default=$PADRAO/" \
+                    /boot-efi/boot/grub/grub.cfg 2>/dev/null || true
+                sync
+                umount /boot-efi 2>/dev/null || true
+            fi
+        fi
+        rm -f /data/slot-pendente
+    fi
+    # Estado sempre espelha o slot/versão que estão rodando de fato
+    # (confirma a atualização ou autocura um estado anterior errado).
+    echo "$RODANDO" > /data/slot-atual 2>/dev/null || true
+    cat /etc/kiosk/versao > /data/versao 2>/dev/null || true
+fi
+
 mkdir -p /data/kiosk /data/nm-connections /data/ssh /data/slots/a/live /data/slots/b/live
 
 # Configuração do painel persistente

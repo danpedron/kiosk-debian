@@ -19,9 +19,14 @@ if [ -n "${PROXY:-}" ]; then export http_proxy="$PROXY" https_proxy="$PROXY" HTT
 mountpoint -q /data || { echo "Sem partição de dados; nada a fazer."; exit 0; }
 [ -e /dev/disk/by-label/KIOSK-DATA ] || { echo "Rodando do pendrive; atualização só no sistema instalado."; exit 0; }
 
-ATUAL=$(cat /data/slot-atual 2>/dev/null || echo a)
+# Slot realmente rodando vem da linha de comando do kernel
+# (live-media-path=/slots/X/live), não do arquivo de estado: se um
+# boot anterior caiu no slot antigo, o estado pode estar mentindo e
+# a atualização sobrescreveria justamente o slot que funciona.
+ATUAL=$(sed -n 's|.*live-media-path=/slots/\([ab]\)/live.*|\1|p' /proc/cmdline)
+[ -n "$ATUAL" ] || ATUAL=$(cat /data/slot-atual 2>/dev/null || echo a)
 if [ "$ATUAL" = "a" ]; then NOVO=b; else NOVO=a; fi
-VERSAO_ATUAL=$(cat /data/versao 2>/dev/null || echo "v0.0.0")
+VERSAO_ATUAL=$(cat /etc/kiosk/versao 2>/dev/null || cat /data/versao 2>/dev/null || echo "v0.0.0")
 
 echo "Consultando última release de $REPO (atual: $VERSAO_ATUAL, slot $ATUAL)..."
 JSON=$(curl -fsSL --connect-timeout 20 -m 60 "https://api.github.com/repos/$REPO/releases/latest")
@@ -64,8 +69,11 @@ sync
 # a outra entrada no menu do GRUB.
 if [ "$NOVO" = "a" ]; then PADRAO=0; else PADRAO=1; fi
 sed -i "s/^set default=.*/set default=$PADRAO/" /boot-efi/boot/grub/grub.cfg
-echo "$NOVO" > /data/slot-atual
-echo "$VERSAO_NOVA" > /data/versao
+# NÃO grava slot-atual/versao ainda: quem confirma é o próximo boot
+# (kiosk-data-setup), quando o slot novo realmente subir. Se o boot
+# cair no slot antigo, o estado continua dizendo a verdade e a
+# próxima atualização mira o slot quebrado, não o que funciona.
+printf '%s %s\n' "$NOVO" "$VERSAO_NOVA" > /data/slot-pendente
 sync
 umount /boot-efi || true
 
