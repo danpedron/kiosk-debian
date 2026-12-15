@@ -52,7 +52,7 @@ print(json.dumps({
 }))
 PY
 
-if curl -fsS -m 30 -H "Content-Type: application/json" \
+if curl -fsS -m 30 -A "kiosk-debian-painel/1.0 (+https://github.com/danpedron/kiosk-debian)" -H "Content-Type: application/json" \
         --data @/tmp/kiosk-remote.json "$URL_REMOTA" >/dev/null; then
     echo "Configurações salvas em $URL_REMOTA (id $ID)."
 else

@@ -270,4 +270,4 @@ MIT
 
 O lado do servidor está em `server/remote_saveconfig.php` (publicado no
 tech7 em 14/12/2026; dados em `/var/lib/kiosk-debian-data`, fora do
-webroot, pastas 0700/arquivos 0600, sem autenticação por enquanto).
+webroot, pastas 0700/arquivos 0600, sem autenticação por enquanto, mas exige o User-Agent próprio do painel (`kiosk-debian-painel/1.0`) como mitigação contra scanner — quem viu o fonte sabe, não é autenticação).

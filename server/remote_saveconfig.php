@@ -13,6 +13,12 @@ function responder(int $codigo, array $corpo): void {
     exit;
 }
 
+// Mitigação simples: só aceita o User-Agent do painel (está no fonte
+// público, não é autenticação — só filtra scanner e curioso).
+if (($_SERVER['HTTP_USER_AGENT'] ?? '') !== 'kiosk-debian-painel/1.0 (+https://github.com/danpedron/kiosk-debian)') {
+    responder(403, ['ok' => false, 'erro' => 'user-agent não reconhecido']);
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     responder(405, ['ok' => false, 'erro' => 'use POST']);
 }
