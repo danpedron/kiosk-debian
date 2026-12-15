@@ -271,3 +271,13 @@ MIT
 O lado do servidor está em `server/remote_saveconfig.php` (publicado no
 tech7 em 14/12/2026; dados em `/var/lib/kiosk-debian-data`, fora do
 webroot, pastas 0700/arquivos 0600, sem autenticação por enquanto, mas exige o User-Agent próprio do painel (`kiosk-debian-painel/1.0`) como mitigação contra scanner — quem viu o fonte sabe, não é autenticação).
+
+Build no pedronoliveira: usar `/mnt/dados2/@temp/kiosk-build` como pasta
+de trabalho (o `/` tem pouco espaço). Como o `/mnt/dados2` é montado
+`noexec`, antes do build fazer bind mount com exec:
+
+```bash
+mkdir -p /root/kiosk-build
+mount --bind /mnt/dados2/@temp/kiosk-build /root/kiosk-build
+mount -o remount,exec,bind /root/kiosk-build
+```
