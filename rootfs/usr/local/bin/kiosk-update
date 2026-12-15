@@ -33,6 +33,7 @@ if [ -z "$VERSAO_NOVA" ] || [ "$VERSAO_NOVA" = "$VERSAO_ATUAL" ]; then
 fi
 
 BASE="https://github.com/$REPO/releases/download/$VERSAO_NOVA"
+mount -o remount,rw /data 2>/dev/null || true
 TMP=/data/slots/$NOVO
 mkdir -p "$TMP/live"
 

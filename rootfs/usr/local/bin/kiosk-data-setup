@@ -14,6 +14,9 @@ if ! mountpoint -q /data; then
     fi
 fi
 
+# live-boot pode montar a partição de dados somente-leitura; garante rw
+mount -o remount,rw /data 2>/dev/null || true
+
 mkdir -p /data/kiosk /data/nm-connections /data/ssh /data/slots/a/live /data/slots/b/live
 
 # Configuração do painel persistente
