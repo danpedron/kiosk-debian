@@ -267,3 +267,7 @@ de dados e atualização automática A/B. Veja `docs/arquitetura.md`.
 ## Licença
 
 MIT
+
+O lado do servidor está em `server/remote_saveconfig.php` (publicado no
+tech7 em 14/12/2026; dados em `/var/lib/kiosk-debian-data`, fora do
+webroot, pastas 0700/arquivos 0600, sem autenticação por enquanto).
