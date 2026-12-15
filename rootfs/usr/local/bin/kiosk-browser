@@ -41,6 +41,7 @@ CHROMIUM_ARGS="
 "
 # Hardware fraco (Atom/GMA): GPU costuma atrapalhar mais que ajudar
 CHROMIUM_ARGS="$CHROMIUM_ARGS --disable-gpu --disable-software-rasterizer"
+if [ -n "${PROXY:-}" ]; then CHROMIUM_ARGS="$CHROMIUM_ARGS --proxy-server=$PROXY"; fi
 
 if [ "$MOSTRAR_CURSOR" != "sim" ]; then
     # cage esconde o cursor após inatividade; no Xorg usa-se unclutter

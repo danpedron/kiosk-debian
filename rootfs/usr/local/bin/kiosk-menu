@@ -79,6 +79,15 @@ atualizar() {
     read -r _
 }
 
+configurar_proxy() {
+    atual=$(ler PROXY)
+    novo=$(whiptail --title "$TITULO" --inputbox \
+        "Proxy (vazio = sem proxy). Ex.: http://usuario:senha@192.168.0.151:3128" 10 78 "$atual" \
+        3>&1 1>&2 2>&3) || return
+    gravar PROXY "$novo"
+    msg "Proxy gravado.\nVale para atualização A/B, salvamento remoto e navegador (reinicie o navegador)."
+}
+
 shell_emergencia() {
     clear
     echo "Shell de emergência. Digite 'exit' para voltar ao menu."
@@ -106,6 +115,7 @@ while true; do
         "9" "Atualizar o sistema agora (slots A/B)" \
         "10" "Reiniciar o equipamento" \
         "11" "Desligar o equipamento" \
+        "12" "Configurar proxy" \
         3>&1 1>&2 2>&3) || OPCAO=""
 
     case "$OPCAO" in
@@ -120,6 +130,7 @@ while true; do
         9) clear; /usr/local/bin/kiosk-update; echo; echo "Enter para voltar."; read -r _ ;;
         10) systemctl reboot ;;
         11) systemctl poweroff ;;
+        12) configurar_proxy ;;
         *) sleep 1 ;;  # Esc/cancelar: não sai do menu
     esac
 done

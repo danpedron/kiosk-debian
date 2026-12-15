@@ -79,6 +79,7 @@ linha. Depois de editar manualmente, aplique com
 | `ATUALIZAR_AUTO` | `sim` | `sim`, `nao` | Liga/desliga a [atualização automática](#atualização-automática-slots-ab) diária |
 | `SALVAR_REMOTO` | `sim` | `sim`, `nao` | Liga/desliga o [salvamento remoto das configurações](#configurações-no-servidor-remoto) |
 | `URL_REMOTA` | `https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php` | qualquer URL | Endpoint que recebe o POST com as configurações |
+| `PROXY` | *(vazio)* | `http://usuario:senha@host:porta` | Proxy HTTP/HTTPS para atualização A/B, salvamento remoto e navegador do painel (redes que só saem via proxy, ex.: prefeitura). No POST remoto a linha vai mascarada (`PROXY="***"`) |
 
 Exemplo completo:
 
@@ -93,6 +94,7 @@ MODO_GRAFICO="xorg"
 ATUALIZAR_AUTO="sim"
 SALVAR_REMOTO="sim"
 URL_REMOTA="https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php"
+PROXY=""
 ```
 
 A versão do sistema fica em `/etc/kiosk/versao` (ex.: `v0.2.0`) e, no
@@ -116,6 +118,7 @@ automática compara com a última release.
 | Atualizar o sistema agora (slots A/B) | Força a verificação de atualização sem esperar o horário |
 | Reiniciar o equipamento | `systemctl reboot` |
 | Desligar o equipamento | `systemctl poweroff` |
+| Configurar proxy | Grava `PROXY` no `kiosk.conf` (vazio = sem proxy) |
 
 ## Atualização automática (slots A/B)
 

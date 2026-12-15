@@ -25,6 +25,7 @@ CONF=/etc/kiosk/kiosk.conf
 [ -f "$CONF" ] && . "$CONF"
 SALVAR_REMOTO="${SALVAR_REMOTO:-sim}"
 URL_REMOTA="${URL_REMOTA:-https://tech7.pedron.com.br/kiosk-debian/remote_saveconfig.php}"
+if [ -n "${PROXY:-}" ]; then export http_proxy="$PROXY" https_proxy="$PROXY" HTTP_PROXY="$PROXY" HTTPS_PROXY="$PROXY"; fi
 
 [ "$SALVAR_REMOTO" = "sim" ] || exit 0
 
@@ -40,7 +41,7 @@ SLOT=$(cat /data/slot-atual 2>/dev/null || echo "?")
 
 # Monta o JSON escapando o conteúdo do kiosk.conf
 python3 - "$ID" "$VERSAO" "$SLOT" "${URL:-}" "$CONF" > /tmp/kiosk-remote.json <<'PY'
-import json, socket, sys
+import json, re, socket, sys
 id_, versao, slot, url, conf = sys.argv[1:6]
 print(json.dumps({
     "id": id_,
@@ -48,7 +49,7 @@ print(json.dumps({
     "versao": versao,
     "slot": slot,
     "url": url,
-    "config": open(conf).read(),
+    "config": re.sub(r'^PROXY=.*$', 'PROXY="***"', open(conf).read(), flags=re.M),
 }))
 PY
 
